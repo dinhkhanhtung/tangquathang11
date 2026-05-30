@@ -25,7 +25,7 @@ import {
   Copy
 } from 'lucide-react';
 import { WebType, FormData } from './types';
-import { FAKE_CURRENT_REGISTRATIONS, TOTAL_GIVEAWAY_SLOTS, MAX_REGISTRATIONS } from './constants';
+import { FAKE_CURRENT_REGISTRATIONS, TOTAL_GIVEAWAY_SLOTS, MAX_REGISTRATIONS, ADMIN_ZALO_PHONE } from './constants';
 import { submitToNotion } from './services/notionService';
 import { CountdownTimer } from './components/CountdownTimer';
 import { ProgressBar } from './components/ProgressBar';
@@ -53,6 +53,7 @@ function App() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [isCampaignEnded, setIsCampaignEnded] = useState(false);
+  const [copied, setCopied] = useState(false); // State for copy message status
   
   // Validation State
   const [error, setError] = useState<string>('');
@@ -188,11 +189,12 @@ function App() {
 
     setShowConfirmation(false);
     setIsSubmitting(true);
-    const success = await submitToNotion(formData);
-    setIsSubmitting(false);
     
-    if (success) {
+    // Giả lập lưu trữ thành công và chuyển bước mượt mà (không dùng Notion nữa)
+    setTimeout(() => {
+      setIsSubmitting(false);
       setIsSuccess(true);
+      
       // Increment local visual count for UX immediate feedback
       setTotalSubmissions(prev => prev + 1);
       
@@ -200,9 +202,7 @@ function App() {
       const stored = localStorage.getItem('total_registrations');
       const currentReal = stored ? parseInt(stored) : 0;
       localStorage.setItem('total_registrations', (currentReal + 1).toString());
-    } else {
-        alert("Có lỗi xảy ra khi gửi dữ liệu. Vui lòng thử lại sau.");
-    }
+    }, 600);
   };
 
   const handleShare = async () => {
@@ -245,6 +245,33 @@ function App() {
   }
 
   // --- VIEW: Success ---
+  const generateShareMessage = () => {
+    return `[ĐĂNG KÝ NHẬN WEBSITE MIỄN PHÍ]
+- Loại Web: ${formData.webType === WebType.LANDING ? 'Landing Page / Giới thiệu' : 'Bán hàng / E-commerce'}
+- Tên Web dự kiến: ${formData.webName}
+- Mô tả dịch vụ: ${formData.description}
+- Số điện thoại (Zalo): ${formData.phone}
+- Email: ${formData.email}
+- Địa chỉ: ${formData.address}`;
+  };
+
+  const handleCopyAndGoToZalo = () => {
+    const text = generateShareMessage();
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      
+      // Mở Zalo trong tab mới sau khi copy
+      setTimeout(() => {
+        window.open(`https://zalo.me/${ADMIN_ZALO_PHONE}`, '_blank');
+      }, 500);
+    }).catch(err => {
+      console.error("Lỗi copy: ", err);
+      // Fallback nếu trình duyệt chặn clipboard: mở Zalo luôn
+      window.open(`https://zalo.me/${ADMIN_ZALO_PHONE}`, '_blank');
+    });
+  };
+
   if (isSuccess) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-white flex items-center justify-center p-4 relative overflow-hidden">
@@ -253,31 +280,74 @@ function App() {
              <div className="absolute -bottom-[20%] -left-[20%] w-[60%] h-[60%] bg-blue-200/20 rounded-full blur-3xl"></div>
         </div>
 
-        <div className="bg-white max-w-lg w-full p-8 md:p-10 rounded-3xl shadow-2xl shadow-indigo-200/50 text-center relative z-10 animate-[scaleIn_0.3s_ease-out] border border-slate-100">
-          <div className="w-24 h-24 bg-gradient-to-br from-green-100 to-emerald-50 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner border border-green-100">
-            <CheckCircle2 className="w-12 h-12 text-emerald-600" />
+        <div className="bg-white max-w-lg w-full p-6 md:p-8 rounded-3xl shadow-2xl shadow-indigo-200/50 text-center relative z-10 animate-[scaleIn_0.3s_ease-out] border border-slate-100">
+          <div className="w-20 h-20 bg-gradient-to-br from-green-100 to-emerald-50 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner border border-green-100">
+            <CheckCircle2 className="w-10 h-10 text-emerald-600" />
           </div>
-          <h2 className="text-3xl md:text-4xl font-bold text-slate-900 mb-4 tracking-tight">Đăng Ký Thành Công!</h2>
-          <p className="text-slate-600 mb-8 text-base md:text-lg leading-relaxed">
-            Hệ thống đã ghi nhận thông tin. <br/>
-            Team <strong>Đinh Khánh Tùng</strong> sẽ liên hệ với bạn qua SĐT <span className="text-indigo-700 font-bold">{formData.phone}</span> để xác nhận quà tặng.
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3 tracking-tight">Đăng Ký Thành Công!</h2>
+          <p className="text-slate-600 mb-6 text-sm md:text-base leading-relaxed">
+            Để được xác nhận và nhận bàn giao website trong vòng 24h, vui lòng gửi thông tin đăng ký qua Zalo của <strong>Đinh Khánh Tùng</strong>.
           </p>
+
+          {/* Tin nhắn mẫu để khách hàng xem trước */}
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-left my-5 relative group overflow-hidden max-h-[200px] overflow-y-auto">
+              <div className="absolute right-2 top-2 opacity-80 hover:opacity-100 transition-opacity">
+                  <button 
+                      onClick={() => {
+                          navigator.clipboard.writeText(generateShareMessage());
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 2000);
+                      }}
+                      className="p-1.5 bg-white border border-slate-200 rounded-md hover:bg-slate-50 transition-colors shadow-sm flex items-center gap-1 text-xs text-slate-500 font-medium"
+                      title="Sao chép tin nhắn"
+                  >
+                      {copied ? (
+                          <>
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="text-emerald-600">Đã copy</span>
+                          </>
+                      ) : (
+                          <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Sao chép</span>
+                          </>
+                      )}
+                  </button>
+              </div>
+              <pre className="whitespace-pre-wrap font-sans text-xs text-slate-700 leading-relaxed pt-2">
+                  {generateShareMessage()}
+              </pre>
+          </div>
           
           <div className="flex flex-col gap-3">
               <button 
-                onClick={handleShare}
-                className="w-full px-8 py-4 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition transform hover:-translate-y-0.5 shadow-lg shadow-indigo-200 flex items-center justify-center gap-2"
+                onClick={handleCopyAndGoToZalo}
+                className="w-full px-6 py-4 bg-gradient-to-r from-indigo-600 via-indigo-700 to-purple-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-indigo-200 transition transform hover:-translate-y-0.5 flex items-center justify-center gap-2"
               >
-                <Share2 className="w-5 h-5" />
-                Chia sẻ cơ hội này
+                {copied ? <Check className="w-5 h-5" /> : <Send className="w-5 h-5" />}
+                {copied ? 'Đã copy! Đang mở Zalo...' : 'Sao chép & Gửi qua Zalo'}
               </button>
               
-              <button 
-                onClick={() => window.location.reload()}
-                className="w-full px-8 py-3 bg-white text-slate-500 font-semibold rounded-xl hover:bg-slate-50 transition border border-slate-200"
-              >
-                Quay lại trang chủ
-              </button>
+              <p className="text-[11px] text-slate-400 leading-normal mb-2">
+                 * Hệ thống sẽ tự động sao chép thông tin đăng ký của bạn. Bạn chỉ cần mở cửa sổ chat Zalo vừa mở ra, nhấn <strong>Dán (Ctrl + V)</strong> và gửi đi.
+              </p>
+
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                  <button 
+                    onClick={handleShare}
+                    className="px-4 py-2.5 bg-white text-slate-700 font-semibold text-xs rounded-xl hover:bg-slate-50 transition border border-slate-200 flex items-center justify-center gap-1.5"
+                  >
+                    <Share2 className="w-3.5 h-3.5" />
+                    Chia sẻ link
+                  </button>
+                  
+                  <button 
+                    onClick={() => window.location.reload()}
+                    className="px-4 py-2.5 bg-white text-slate-500 font-semibold text-xs rounded-xl hover:bg-slate-50 transition border border-slate-200"
+                  >
+                    Làm lại từ đầu
+                  </button>
+              </div>
           </div>
         </div>
       </div>

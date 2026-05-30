@@ -14,3 +14,4 @@ export const NOTION_DATABASE_ID = getEnv('NOTION_DATABASE_ID', '140128a43f478105
 export const MAX_REGISTRATIONS = 30; // Limit where the form effectively stops
 export const FAKE_CURRENT_REGISTRATIONS = 4; // Visual "Already Registered" count
 export const TOTAL_GIVEAWAY_SLOTS = 5; // Total gifts available
+export const ADMIN_ZALO_PHONE = getEnv('ADMIN_ZALO_PHONE', '0982581222'); // Số điện thoại Zalo nhận thông tin đăng ký
